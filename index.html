@@ -256,6 +256,7 @@ details.owner-fold .btn{min-height:48px;font-size:15px}
 .home-xp{color:#cfe9de;margin:2px 0 0;font-size:15px}
 .home-hero .levelbar{max-width:320px;margin:12px auto 2px}
 .btn-session{min-height:84px;font-size:24px;border-radius:20px;margin:16px 0 12px}
+.btn-restart-bottom{min-height:56px;font-size:17px;margin-top:14px}
 .quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .quick-grid .btn{min-height:64px;font-size:17px;padding:10px}
 .form4-choices{display:grid;gap:14px;margin:14px 0}
@@ -1256,15 +1257,17 @@ function renderHome(){
   +'<div class="levelbar"><i style="width:'+xpInLevel+'%"></i></div>'
   +'<div class="home-pills"><span class="home-pill">Série : <b>'+state.streak+' jour'+(state.streak>1?"s":"")+'</b></span>'
   +'<span class="home-pill">Objectif du jour : <b>'+(doneToday?"session faite, bravo !":"1 session de 10 exercices")+'</b></span></div></section>'
-  +'<button type="button" class="btn btn-primary btn-session" id="start-session">'+(doneToday?"↻ &nbsp;Recommencer la session du jour":"▶ &nbsp;Session du jour")+'</button>'
-  +'<p class="muted center" style="margin:0 0 14px">'+(doneToday?esc(plan.label)+' · encore 10 exercices, ta progression est gardée':esc(plan.label)+' · 10 petits exercices, surtout en touchant la bonne réponse')+'</p>'
+  +'<button type="button" class="btn btn-primary btn-session" id="start-session">▶ &nbsp;Session du jour</button>'
+  +'<p class="muted center" style="margin:0 0 14px">'+esc(plan.label)+' · 10 petits exercices, surtout en touchant la bonne réponse</p>'
   +'<div class="quick-grid">'
   +'<button type="button" class="btn btn-sun" id="start-revision">Mots à retravailler</button>'
   +'<button type="button" class="btn btn-blue" id="go-dictees">Les dictées</button>'
   +'<button type="button" class="btn btn-ghost" id="go-crew">L\'équipage</button>'
   +'<button type="button" class="btn btn-ghost" id="go-programme">Le programme</button>'
-  +"</div>";
+  +"</div>"
+  +'<button type="button" class="btn btn-ghost btn-restart-bottom" id="restart-session-bottom">↻ &nbsp;Recommencer la session du jour</button>';
   document.getElementById("start-session").onclick=restartTodaySession;
+  document.getElementById("restart-session-bottom").onclick=restartTodaySession;
   document.getElementById("start-revision").onclick=function(){ startSession("ciblee",null); };
   document.getElementById("go-dictees").onclick=function(){ view="dictees"; render(); window.scrollTo(0,0); };
   document.getElementById("go-crew").onclick=function(){ view="crew"; render(); window.scrollTo(0,0); };
