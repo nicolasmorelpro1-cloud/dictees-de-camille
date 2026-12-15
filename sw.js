@@ -2,7 +2,7 @@
    Installation + hors ligne. index.html en network-first pour
    ne jamais bloquer une mise à jour. Incrémenter VERSION à
    chaque déploiement. */
-var VERSION = "dictees-v3";
+var VERSION = "dictees-v4";
 var CORE = ["./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", function (e) {

@@ -1034,6 +1034,10 @@ function buildSession(mode,ficheNum,count){
     var diff=wordDifficulty(p.word);
     if(diff>=4) score+=diff*((mode==="ciblee"||mode==="eclair")?16:7);
     if(current&&p.fiche.num===current.num&&diff>=4) score+=35;
+    if(current&&mode!=="ciblee"&&mode!=="eclair"){
+      if(p.fiche.num===current.num) score+=90;
+      else if((state.recentErrors||[]).indexOf(p.word)<0) score-=45;
+    }
     if((state.recentErrors||[]).indexOf(p.word)>=0) score+=150;
     if(s.a>s.c&&s.a>0) score+=40;
     if(s.a===0) score+= mode==="mots"?70:28;
@@ -1078,16 +1082,27 @@ function buildSession(mode,ficheNum,count){
     if(kind==="pluriel"&&!/s$|x$/.test(word)) kind="qcm";
     if(kind==="erreur"&&word.indexOf(" ")>=0) kind="qcm";
     var ex={kind:kind,word:word,fiche:item.fiche,expected:word,options:[],prompt:"",explanation:tipFor(word),imposed:[]};
+    var contexte="";
+    if(info.kind==="verbe"){
+      var vp=(info.detail||"").split("|");
+      contexte=(vp[1]||"").indexOf("participe")>=0
+        ?"Au participe présent de « "+vp[0]+" » (en …) :"
+        :"Avec « "+vp[2]+" », au "+vp[1]+" de « "+vp[0]+" » :";
+    }else if(info.kind==="adjectif"){
+      var ap0=(info.detail||"").split("|");
+      contexte="Avec « "+ap0[2]+" » ("+ap0[1]+") :";
+    }
     if(kind==="qcm"||kind==="pluriel"){
       ex.options=shuffle([word].concat(trapsFor(word,3)));
-      if(kind==="pluriel") ex.prompt="Choisis la forme au pluriel, comme dans la dictée :";
+      ex.prompt=contexte||"Choisis la bonne orthographe :";
+      if(kind==="pluriel") ex.prompt=(contexte?contexte+"\n":"")+"Choisis la forme au pluriel, comme dans la dictée :";
     }else if(kind==="trou"){
       ex.holed=holedWord(word);
-      ex.prompt="Complète le mot :";
+      ex.prompt=(contexte?contexte+"\n":"")+"Complète le mot :";
     }else if(kind==="memoire"){
-      ex.prompt="Mémorise ce mot, puis écris-le sans regarder.";
+      ex.prompt=(contexte?contexte+"\n":"")+"Mémorise ce mot, puis écris-le sans regarder.";
     }else if(kind==="audio"){
-      ex.prompt="Écoute le mot, puis écris-le.";
+      ex.prompt=(contexte?contexte+"\n":"")+"Écoute le mot, puis écris-le.";
       ex.say=word;
     }else if(kind==="erreur"){
       var trap=trapsFor(word,1)[0]||word+"s";
@@ -1096,7 +1111,7 @@ function buildSession(mode,ficheNum,count){
       if(idx<0){ words=[word,"est","dans","la","phrase"]; idx=0; }
       words[idx]=trap;
       ex.phraseWords=words; ex.errorIndex=idx;
-      ex.prompt="Touche le mot mal orthographié :";
+      ex.prompt=(contexte?contexte+"\n":"")+"Touche le mot mal orthographié :";
       ex.explanation="Le mot correct est « "+word+" ». "+tipFor(word);
     }else if(kind==="conjugaison"){
       var parts=(info.detail||"").split("|");
