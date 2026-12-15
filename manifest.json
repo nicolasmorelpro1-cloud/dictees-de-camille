@@ -1,0 +1,26 @@
+{
+  "name": "Dictées de Camille",
+  "short_name": "Dictées",
+  "description": "Camille, capitaine des dictées : s'entraîner chaque jour avec l'équipage du Chapeau de Paille.",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#143a5c",
+  "background_color": "#e9f3fa",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
