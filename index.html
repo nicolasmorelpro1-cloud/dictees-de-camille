@@ -401,14 +401,32 @@ nav.bottom svg{width:23px;height:23px}
 @media (prefers-color-scheme: dark){.bonus-chip.blue{color:var(--ink)}}
 .division-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .division-grid .btn{min-height:64px;font-size:19px;padding:10px 6px}
-.division-board{background:var(--blue-soft);border:2px solid var(--line);border-radius:16px;padding:12px 16px;margin:8px 0;text-align:center}
-.division-board .div-main{font-size:34px;font-weight:900;letter-spacing:.02em;font-family:"Baloo 2","Segoe UI",system-ui,sans-serif}
-.division-board .div-row{display:flex;justify-content:space-between;gap:12px;font-size:17px;margin-top:4px}
-.division-board .div-row b{font-size:21px}
+.division-board{background:var(--blue-soft);border:2px solid var(--line);border-radius:16px;padding:10px 12px 8px;margin:6px 0}
+.potence{display:flex;justify-content:center;align-items:flex-start;font-weight:800;font-variant-numeric:tabular-nums}
+.pot-left{display:grid;column-gap:1px}
+.pot-cell{width:24px;height:25px;line-height:23px;text-align:center;font-size:20px;border-radius:5px;position:relative}
+.pot-cell.hl{background:var(--sun);color:#4a3200}
+.pot-cell.circ{border-top:3px solid var(--coral);border-bottom:3px solid var(--coral);border-radius:0}
+.pot-cell.circ-l{border-left:3px solid var(--coral);border-top-left-radius:999px;border-bottom-left-radius:999px}
+.pot-cell.circ-r{border-right:3px solid var(--coral);border-top-right-radius:999px;border-bottom-right-radius:999px}
+.pot-cell.faint{opacity:.45}
+.pot-cell.sub{border-bottom:3px solid var(--ink);border-radius:0}
+.pot-cell .minus{position:absolute;left:-9px;top:0;font-size:17px}
+.pot-cell.brought{color:var(--coral);font-weight:900}
+.pot-cell.brought.circ-r::before{content:"\2193";position:absolute;left:50%;top:-21px;transform:translateX(-50%);font-size:20px;font-weight:900;color:var(--coral);animation:potDrop .7s ease-in-out infinite alternate;pointer-events:none}
+@keyframes potDrop{from{margin-top:-3px;opacity:.55}to{margin-top:2px;opacity:1}}
+.pot-right{border-left:3px solid var(--ink);margin-left:5px;padding-left:9px;min-width:64px}
+.pot-divisor{font-size:23px;line-height:21px;height:21px}
+.pot-quotient{border-top:3px solid var(--ink);margin-top:2px;padding-top:3px;font-size:23px;letter-spacing:.14em;white-space:nowrap}
+.pot-quotient .qmark{color:var(--coral);animation:potPulse .8s ease-in-out infinite alternate}
+.pot-quotient .qslot{opacity:.35}
+@keyframes potPulse{from{opacity:.45}to{opacity:1}}
+.pot-caption{text-align:center;font-size:15.5px;font-weight:700;margin-top:6px;line-height:1.3}
+@media(max-height:720px){.pot-cell{width:22px;height:22px;line-height:20px;font-size:18px}.pot-divisor,.pot-quotient{font-size:20px}}
 .bonus-item{display:flex;gap:10px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
 .bonus-item span{flex:1;min-width:0}
 textarea.photo-text{font-size:20px;line-height:1.5;min-height:170px}
-@media(max-height:720px){.division-board .div-main{font-size:28px}.options.two .opt{min-height:54px}}
+@media(max-height:720px){.options.two .opt{min-height:54px}}
 </style>
 </head>
 <body>
@@ -1091,6 +1109,10 @@ function buildSession(mode,ficheNum,count){
     }else if(info.kind==="adjectif"){
       var ap0=(info.detail||"").split("|");
       contexte="Avec « "+ap0[2]+" » ("+ap0[1]+") :";
+    }else if(info.kind==="mot"&&word.indexOf(" ")<0){
+      /* Préciser singulier/pluriel : « feuille » et « feuilles » existent tous les deux. */
+      var isPlural=/(s|x)$/.test(word)&&["fils","mois","prix","voix","corps","temps","pays","repas","bras"].indexOf(word)<0;
+      contexte=isPlural?"Au pluriel, comme dans la dictée :":"Au singulier, comme dans la dictée :";
     }
     if(kind==="qcm"||kind==="pluriel"){
       ex.options=shuffle([word].concat(trapsFor(word,3)));
@@ -1850,7 +1872,7 @@ function divisionSteps(dividend,divisor){
     if(!quotient.length&&partial<divisor&&i<digits.length-1) continue;
     var digit=Math.floor(partial/divisor);
     var remainder=partial-digit*divisor;
-    steps.push({partial:partial,digit:digit,product:digit*divisor,remainder:remainder,
+    steps.push({partial:partial,digit:digit,product:digit*divisor,remainder:remainder,pos:i,
       nextDigit:i+1<digits.length?digits[i+1]:null,
       quotientBefore:quotient.join("")});
     quotient.push(digit);
@@ -1858,11 +1880,80 @@ function divisionSteps(dividend,divisor){
   }
   return {steps:steps,quotient:Number(quotient.join("")),remainder:partial};
 }
-function divisionBoard(dividend,divisor,quotientShown,partialLabel,partialValue){
-  return '<div class="division-board"><div class="div-main">'+fmtNum(dividend)+" : "+divisor+"</div>"
-    +'<div class="div-row"><span>Quotient</span><b>'+esc(quotientShown)+"</b></div>"
-    +'<div class="div-row"><span>'+esc(partialLabel)+'</span><b>'+esc(partialValue)+"</b></div></div>";
+/* Division posée (potence) : dividende à gauche, diviseur et quotient à droite,
+   soustractions intermédiaires, reste, et flèche animée sur le chiffre abaissé.
+   currentIndex = étape en cours ; completed=true montre aussi son produit et son reste. */
+function divisionPotence(dividend,divisor,steps,currentIndex,completed,decimal,caption){
+  var digits=String(dividend).split("");
+  var cols=digits.length+(decimal?2:0);
+  var doneCount=completed?currentIndex+1:currentIndex;
+  var cur=steps[currentIndex]||null;
+  function cell(col,text,cls,minus){
+    return '<span class="pot-cell '+(cls||"")+'" style="grid-column:'+(col+1)+'">'
+      +(minus?'<span class="minus">\u2212</span>':"")+esc(text)+"</span>";
+  }
+  function numCells(value,endCol,cls,minus){
+    var t=String(value),out="";
+    for(var k=0;k<t.length;k++) out+=cell(endCol-t.length+1+k,t[k],cls,k===0&&minus);
+    return out;
+  }
+  var rows=[];
+  /* Ligne du dividende (+ ,00 au centième) */
+  var top="";
+  digits.forEach(function(d,i){
+    var cls="";
+    if(cur&&!completed&&currentIndex===0&&i<=cur.pos){
+      cls="hl circ"+(i===0?" circ-l":"")+(i===cur.pos?" circ-r":"");
+    }
+    if(cur&&i===cur.pos&&currentIndex>0) cls="hl";
+    top+=cell(i,d+(decimal&&i===digits.length-1?",":""),cls);
+  });
+  if(decimal){ top+=cell(digits.length,"0","faint")+cell(digits.length+1,"0","faint"); }
+  rows.push(top);
+  /* Étapes déjà calculées : produit soustrait, puis reste (+ chiffre abaissé) */
+  for(var j=0;j<doneCount&&j<steps.length;j++){
+    var st=steps[j];
+    var prodStart=st.pos-String(st.product).length+1;
+    var partStart=st.pos-String(st.partial).length+1;
+    var lineStart=Math.min(prodStart,partStart);
+    var prow="";
+    for(var c=lineStart;c<=st.pos;c++){
+      var ch=c>=prodStart?String(st.product)[c-prodStart]:"";
+      prow+=cell(c,ch,"sub",c===lineStart);
+    }
+    rows.push(prow);
+    var next=steps[j+1];
+    var revealNext=next&&j+1<=doneCount;
+    /* Le nombre en cours (reste + chiffre abaissé) est entouré, comme à l'écrit. */
+    var circled=revealNext&&j+1===doneCount;
+    var remTxt=String(st.remainder),rrow="";
+    for(var rk=0;rk<remTxt.length;rk++){
+      rrow+=cell(st.pos-remTxt.length+1+rk,remTxt[rk],
+        circled?"hl circ"+(rk===0?" circ-l":""):"");
+    }
+    if(revealNext){
+      /* On abaisse le chiffre suivant à côté du reste, avec la flèche animée. */
+      var broughtDigit=next.decimal?"0":String(digits[next.pos]);
+      rrow+=cell(st.pos+1,broughtDigit,"brought"+(circled?" hl circ circ-r":""));
+    }
+    rows.push(rrow);
+  }
+  var left='<div class="pot-left" style="grid-template-columns:repeat('+cols+',23px)">'
+    +rows.map(function(r){return r;}).join("")+"</div>";
+  var q="";
+  steps.forEach(function(st,i){
+    if(st.decimal&&st.decIndex===0) q+=",";
+    if(i<doneCount) q+=st.digit;
+    else if(i===currentIndex&&!completed) q+='<span class="qmark">?</span>';
+    else q+='<span class="qslot">_</span>';
+  });
+  return '<div class="division-board" role="img" aria-label="Division posée '+fmtNum(dividend)+' divisé par '+divisor+'">'
+    +'<div class="potence">'+left
+    +'<div class="pot-right"><div class="pot-divisor">'+divisor+'</div>'
+    +'<div class="pot-quotient">'+q+"</div></div></div>"
+    +(caption?'<p class="pot-caption">'+esc(caption)+"</p>":"")+"</div>";
 }
+function digitsOf(n){ return String(n).split(""); }
 function buildDivisionExercises(dividend,divisor,seed){
   var crewId=seed%2?"nami":"franky";
   var intro=seed%2
@@ -1888,20 +1979,28 @@ function buildDivisionExercises(dividend,divisor,seed){
     return {kind:"bonusMaths",bonus:true,compact:true,
       word:fmtNum(dividend)+" : "+divisor,expected:String(st.digit),
       options:shuffle(opts),
-      prompt:st.partial+" ÷ "+divisor+" : quel chiffre écris-tu au quotient ?",
-      visualHtml:divisionBoard(dividend,divisor,shown,"On partage",String(st.partial)),
+      prompt:"En "+st.partial+", combien de fois "+divisor+" ?",
+      visualHtml:divisionPotence(dividend,divisor,calc.steps,si,false,false,
+        si===0?"Pour "+fmtNum(dividend)+" : "+divisor+", on commence par "+st.partial+" (entouré) : en "+st.partial+", combien de fois "+divisor+" ?"
+              :"Dans "+fmtNum(dividend)+" : "+divisor+", on a abaissé le "+digitsOf(dividend)[st.pos]+" : le nombre entouré est "+st.partial+". En "+st.partial+", combien de fois "+divisor+" ?"),
+      visualHtmlAfter:divisionPotence(dividend,divisor,calc.steps,si,true,false,
+        st.digit+" \u00d7 "+divisor+" = "+st.product+" ; "+st.partial+" \u2212 "+st.product+" = "+st.remainder
+        +(st.nextDigit!==null?". On abaisse le "+st.nextDigit+" \u2192 "+(st.remainder*10+st.nextDigit)+"." :".")),
       explanation:explanation,crewId:crewId,intro:intro};
   });
-  var wrongs=[dividend+divisor,dividend-divisor,dividend+1,dividend-1];
-  var vopts=[fmtNum(dividend)];
-  shuffle(wrongs).forEach(function(x){ if(vopts.length<4&&vopts.indexOf(fmtNum(x))<0) vopts.push(fmtNum(x)); });
+  var finalTxt=fmtNum(calc.quotient)+(calc.remainder?" reste "+calc.remainder:"");
+  var wrongs=[fmtNum(calc.quotient+1)+(calc.remainder?" reste "+calc.remainder:""),
+    fmtNum(calc.quotient)+(calc.remainder?" reste "+(calc.remainder+1):" reste 1"),
+    fmtNum(calc.quotient-1)+(calc.remainder?" reste "+calc.remainder:"")];
+  var vopts=[finalTxt];
+  shuffle(wrongs).forEach(function(x){ if(vopts.length<4&&vopts.indexOf(x)<0) vopts.push(x); });
   exercises.push({kind:"bonusMaths",bonus:true,compact:true,
-    word:fmtNum(dividend)+" : "+divisor,expected:fmtNum(dividend),
+    word:fmtNum(dividend)+" : "+divisor,expected:finalTxt,
     options:shuffle(vopts),
-    prompt:"Vérifie ton résultat :\n"+fmtNum(calc.quotient)+" × "+divisor+" + "+calc.remainder+" = ?",
-    visualHtml:divisionBoard(dividend,divisor,String(calc.quotient).split("").join(" "),"Reste",String(calc.remainder)),
-    explanation:"Donc "+fmtNum(dividend)+" : "+divisor+" = "+fmtNum(calc.quotient)+", reste "+calc.remainder
-      +". Vérification : "+fmtNum(calc.quotient)+" × "+divisor+" + "+calc.remainder+" = "+fmtNum(dividend)+".",
+    prompt:"Résultat final de "+fmtNum(dividend)+" : "+divisor+" ?",
+    visualHtml:divisionPotence(dividend,divisor,calc.steps,calc.steps.length-1,true,false,
+      "Quotient "+fmtNum(calc.quotient)+", reste "+calc.remainder+"."),
+    explanation:"Donc "+fmtNum(dividend)+" : "+divisor+" = "+finalTxt+".",
     crewId:crewId,intro:intro});
   return exercises;
 }
@@ -1915,12 +2014,13 @@ function buildDivisionCentièmeExercises(dividend,divisor,seed){
     ?"SUPER ! Division au centième, Camille : après la virgule, on continue avec des zéros, solide comme le Sunny !"
     :"Cap sur la division au centième, Camille ! Quand il reste quelque chose, on met une virgule et on continue.";
   var calc=divisionSteps(dividend,divisor);
-  var steps=calc.steps.map(function(st){ return {partial:st.partial,digit:st.digit,product:st.product,
+  var steps=calc.steps.map(function(st){ return {partial:st.partial,digit:st.digit,product:st.product,pos:st.pos,
     remainder:st.remainder,nextDigit:st.nextDigit,quotientBefore:st.quotientBefore,decimal:false}; });
   var rem=calc.remainder, qBefore=String(calc.quotient);
   for(var k=0;k<2;k++){
     var partial=rem*10, digit=Math.floor(partial/divisor);
     steps.push({partial:partial,digit:digit,product:digit*divisor,remainder:partial-digit*divisor,
+      pos:String(dividend).length+k,
       nextDigit:k===0?0:null,quotientBefore:qBefore,decimal:true,decIndex:k});
     qBefore=qBefore+(k===0?",":"")+digit; rem=partial-digit*divisor;
   }
@@ -1955,8 +2055,16 @@ function buildDivisionCentièmeExercises(dividend,divisor,seed){
       word:fmtNum(dividend)+" : "+divisor,expected:String(st.digit),
       options:shuffle(opts),
       prompt:(st.decimal?(st.decIndex===0?"Après la virgule, ":"Chiffre des centièmes : "):"")
-        +st.partial+" ÷ "+divisor+" : quel chiffre écris-tu au quotient ?",
-      visualHtml:divisionBoard(dividend,divisor,shown,"On partage",String(st.partial)),
+        +"en "+st.partial+", combien de fois "+divisor+" ?",
+      visualHtml:divisionPotence(dividend,divisor,steps,si,false,true,
+        st.decimal?(st.decIndex===0
+          ?"Il reste "+(st.partial/10)+" : on met une virgule au quotient et on abaisse un 0 \u2192 "+st.partial+"."
+          :"On abaisse encore un 0 \u2192 "+st.partial+", pour les centièmes.")
+        :(si===0?"Pour "+fmtNum(dividend)+" : "+divisor+", on commence par "+st.partial+" (entouré) : en "+st.partial+", combien de fois "+divisor+" ?"
+                :"Dans "+fmtNum(dividend)+" : "+divisor+", on a abaissé le "+digitsOf(dividend)[st.pos]+" : le nombre entouré est "+st.partial+". En "+st.partial+", combien de fois "+divisor+" ?")),
+      visualHtmlAfter:divisionPotence(dividend,divisor,steps,si,true,true,
+        st.digit+" \u00d7 "+divisor+" = "+st.product+" ; "+st.partial+" \u2212 "+st.product+" = "+st.remainder
+        +(st.nextDigit!==null?". On abaisse "+(st.decimal?"un 0":"le "+st.nextDigit)+" \u2192 "+(st.remainder*10+st.nextDigit)+"." :".")),
       explanation:explanation,crewId:crewId,intro:intro};
   });
   var wrongs=[quotientTxt,
@@ -1967,12 +2075,12 @@ function buildDivisionCentièmeExercises(dividend,divisor,seed){
   exercises.push({kind:"bonusMaths",bonus:true,compact:true,
     word:fmtNum(dividend)+" : "+divisor,expected:roundedTxt,
     options:shuffle(vopts),
-    prompt:"Au centième, "+fmtNum(dividend)+" : "+divisor+" = ?",
-    visualHtml:divisionBoard(dividend,divisor,quotientTxt.split("").join(" "),"Reste",String(rem)),
-    explanation:"On a trouvé "+quotientTxt+". Le troisième chiffre après la virgule serait "+thirdDigit
-      +(rounded?", qui est 5 ou plus : on arrondit le chiffre des centièmes au-dessus. Donc "
-        :", plus petit que 5 : on garde le chiffre des centièmes. Donc ")
-      +fmtNum(dividend)+" : "+divisor+" = "+roundedTxt+" au centième.",
+    prompt:"Tu as trouvé "+quotientTxt+". Au centième, "+fmtNum(dividend)+" : "+divisor+" = ?",
+    visualHtml:divisionPotence(dividend,divisor,steps,steps.length-1,true,true,
+      "On a trouvé "+quotientTxt+" avant arrondi au centième."),
+    explanation:"Le chiffre suivant serait "+thirdDigit
+      +(rounded?" (5 ou plus) : on arrondit au-dessus. ":": on garde le chiffre des centièmes. ")
+      +fmtNum(dividend)+" : "+divisor+" \u2248 "+roundedTxt+".",
     crewId:crewId,intro:intro});
   return exercises;
 }
@@ -2322,7 +2430,7 @@ function renderExercise(){
     +'<p class="ex-kind">'+esc(KIND_LABELS[ex.kind]||"Exercice")
     +(ex.fiche?' · '+esc(ex.fiche.title):"")+"</p>"
     +'<p class="ex-prompt">'+esc(ex.prompt)+"</p>"
-    +(ex.visualHtml||"");
+    +'<div id="ex-visual">'+(ex.visualHtml||"")+"</div>";
   if(ex.kind==="memoire"){
     body+='<div class="big-word" id="memory-word">'+esc(ex.word)+"</div>"
       +'<button type="button" class="btn btn-sun" id="hide-word">Je l\'ai mémorisé, cacher le mot</button>'
@@ -2459,6 +2567,10 @@ function answerExercise(given,btn){
       if(normalize(b.getAttribute("data-val"))===normalize(ex.forms[i][1])) b.classList.add("right");
       else if(b.classList.contains("picked")) b.classList.add("wrong");
     });
+  }
+  if(ex.visualHtmlAfter){
+    var vis=document.getElementById("ex-visual");
+    if(vis) vis.innerHTML=ex.visualHtmlAfter;
   }
   var fb=document.getElementById("feedback");
   var title=ok?"Bravo, c'est juste !":accentOnly?"Presque ! Attention aux accents.":"Pas grave, on apprend de ses erreurs.";
